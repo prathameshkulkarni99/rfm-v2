@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<!-- Interactive charts section -->
+<section class="card">
+    <h2>Interactive Cluster Visualizations</h2>
+
+    <!-- K-Means scatter -->
+    <h3>K-Means Clusters (Frequency vs Monetary)</h3>
+    <div id="kmeans-scatter" style="height: 400px;"></div>
+
+    <!-- k vs silhouette -->
+    <h3>Choosing k: Silhouette Score vs Number of Clusters</h3>
+    <div id="k-selection-chart" style="height: 300px;"></div>
+
+    <!-- Whale optimization history -->
+    <h3>Whale Optimization: Best Silhouette over Iterations</h3>
+    <div id="whale-history-chart" style="height: 300px;"></div>
+</section>
+
+<!-- Tables as before -->
+
+<section class="card">
+    <h2>K-Means Cluster Summary (RFM Means per Cluster)</h2>
+    {% if kmeans_summary is not none %}
+        {{ kmeans_summary.to_html(classes="table", index=True) | safe }}
+    {% else %}
+        <p>No K-Means summary found. Run the pipeline first.</p>
+    {% endif %}
+</section>
+
+<section class="card">
+    <h2>K-Means: k Selection (Silhouette Scores)</h2>
+    {% if kmeans_k_sel is not none %}
+        {{ kmeans_k_sel.to_html(classes="table", index=False) | safe }}
+    {% else %}
+        <p>No k-selection results found.</p>
+    {% endif %}
+</section>
+
+<section class="card">
+    <h2>Sample of Customers with K-Means Cluster</h2>
+    {% if rfm_kmeans is not none %}
+        {{ rfm_kmeans.to_html(classes="table", index=False) | safe }}
+    {% else %}
+        <p>No K-Means customer data found.</p>
+    {% endif %}
+</section>
+
+<section class="card">
+    <h2>Sample of Customers with Whale-Optimized K-Means Cluster</h2>
+    {% if rfm_kmeans_whale is not none %}
+        {{ rfm_kmeans_whale.to_html(classes="table", index=False) | safe }}
+    {% else %}
+        <p>No Whale-optimized customer data found.</p>
+    {% endif %}
+</section>
+
+<section class="card">
+    <h2>Fuzzy C-Means Cluster Centers (Scaled RFM)</h2>
+    {% if fuzzy_centers is not none %}
+        {{ fuzzy_centers.to_html(classes="table", index=True) | safe }}
+    {% else %}
+        <p>No fuzzy C-means centers found.</p>
+    {% endif %}
+</section>
+
+<section class="card">
+    <h2>Fuzzy C-Means Metrics</h2>
+    {% if fuzzy_metrics %}
+        <pre class="code-block">{{ fuzzy_metrics }}</pre>
+    {% else %}
+        <p>No fuzzy C-means metrics file found.</p>
+    {% endif %}
+</section>
+
+<section class="card">
+    <h2>Whale Optimization Result</h2>
+    {% if whale_result %}
+        <pre class="code-block">{{ whale_result }}</pre>
+    {% else %}
+        <p>No whale optimization result file found.</p>
+    {% endif %}
+</section>
+
+<!-- Plotly + JS logic -->
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+<script>
+    // Data from Flask
+    const kmeansData = {{ kmeans_plot_data|tojson or 'null' }};
+    const kSelectionData = {{ k_selection_chart_data|tojson or 'null' }};
+    const whaleHistoryData = {{ whale_history_chart_data|tojson or 'null' }};
+
+    // 1) K-Means scatter plot
+    if (kmeansData) {
+        const clusters = [...new Set(kmeansData.cluster)];
+        const traces = clusters.map(c => {
+            const idxs = kmeansData.cluster
+                .map((val, i) => val === c ? i : -1)
+                .filter(i => i >= 0);
+            return {
+                x: idxs.map(i => kmeansData.frequency[i]),
+                y: idxs.map(i => kmeansData.monetary[i]),
+                mode: 'markers',
+                type: 'scatter',
+                name: 'Cluster ' + c,
+                marker: { size: 8 }
+            };
+        });
+
+        Plotly.newPlot('kmeans-scatter', traces, {
+            xaxis: { title: 'Frequency' },
+            yaxis: { title: 'Monetary' },
+            margin: { t: 30 },
+            hovermode: 'closest'
+        }, {responsive: true});
+    }
+
+    // 2) k vs silhouette line chart
+    if (kSelectionData) {
+        const trace = {
+            x: kSelectionData.k,
+            y: kSelectionData.silhouette,
+            mode: 'lines+markers',
+            type: 'scatter',
+            name: 'Silhouette'
+        };
+
+        Plotly.newPlot('k-selection-chart', [trace], {
+            xaxis: { title: 'k (number of clusters)' },
+            yaxis: { title: 'Silhouette score' },
+            margin: { t: 30 }
+        }, {responsive: true});
+    }
+
+    // 3) Whale optimization history line chart
+    if (whaleHistoryData) {
+        const trace = {
+            x: whaleHistoryData.iteration,
+            y: whaleHistoryData.best_silhouette,
+            mode: 'lines+markers',
+            type: 'scatter',
+            name: 'Best silhouette'
+        };
+
+        Plotly.newPlot('whale-history-chart', [trace], {
+            xaxis: { title: 'Iteration' },
+            yaxis: { title: 'Best silhouette score' },
+            margin: { t: 30 }
+        }, {responsive: true});
+    }
+</script>
+
+{% endblock %}

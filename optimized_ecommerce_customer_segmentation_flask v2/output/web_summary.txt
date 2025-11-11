@@ -1,0 +1,3 @@
+Best k: 3
+Baseline K-Means silhouette: 0.3794
+Optimized (Whale) silhouette: 0.6761

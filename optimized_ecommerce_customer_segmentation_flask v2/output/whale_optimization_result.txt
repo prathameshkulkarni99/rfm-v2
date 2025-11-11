@@ -1,0 +1,2 @@
+Best feature weights [Recency, Frequency, Monetary]: [9.998e-01 1.000e-04 1.000e-04]
+Best silhouette score: 0.6761
